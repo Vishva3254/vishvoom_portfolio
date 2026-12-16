@@ -3,9 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Send, Mic, MicOff, Bot, X } from 'lucide-react';
-import { GoogleGenAI, Chat } from '@google/genai';
 import Markdown from 'react-markdown';
-import cvData from '@/data/cv.json';
 import { getFemaleVoice } from '@/lib/voiceUtils';
 
 export default function HologramChatbot({ onToggle }: { onToggle?: (isOpen: boolean) => void }) {
@@ -18,7 +16,9 @@ export default function HologramChatbot({ onToggle }: { onToggle?: (isOpen: bool
   const [isTyping, setIsTyping] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const chatRef = useRef<Chat | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => requestRef.current?.abort(), []);
 
   useEffect(() => {
     // Scroll to bottom on new messages
@@ -32,7 +32,8 @@ export default function HologramChatbot({ onToggle }: { onToggle?: (isOpen: bool
     setIsOpen(newState);
     if (!newState) {
       // Clear memory and reset messages when closing
-      chatRef.current = null;
+      requestRef.current?.abort();
+      window.speechSynthesis.cancel();
       setMessages([
         { role: 'bot', text: "Hello to Vishwa's space lets explore it! I am your Neural Assistant. Use W, A, S, D or Arrow keys to move, and press Space to jump on a planet to explore its contents." }
       ]);
@@ -41,50 +42,43 @@ export default function HologramChatbot({ onToggle }: { onToggle?: (isOpen: bool
   };
 
   const handleSend = async (text: string) => {
-    if (!text.trim()) return;
+    if (!text.trim() || isTyping) return;
 
+    const controller = new AbortController();
+    requestRef.current = controller;
+    // The opening greeting is part of the interface, not the conversation
+    const history = [...messages.slice(1), { role: 'user' as const, text }].filter(m => m.text.trim());
     setMessages(prev => [...prev, { role: 'user', text }]);
     setInput('');
     setIsTyping(true);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.NEXT_PUBLIC_GEMINI_API_KEY || '' });
-      
-      if (!chatRef.current) {
-        const now = new Date();
-        const currentDateTime = now.toLocaleString();
-        
-        chatRef.current = ai.chats.create({
-          model: 'gemini-2.0-flash',
-          config: {
-            systemInstruction: `You are a futuristic AI assistant for Vishwa Patel's portfolio. Vishwa is female, so you MUST use she/her pronouns when referring to her. You should be helpful, sci-fi themed, and concise. You MUST answer questions ONLY based on the provided CV data below. If the user asks something not in the CV, politely decline and say you only have information about Vishwa's professional background. You can also engage in normal talk and greetings.
-            
-The current date and time is: ${currentDateTime}.
-
-Here is Vishwa's CV Data:
-${JSON.stringify(cvData, null, 2)}`
-          }
-        });
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history }),
+        signal: controller.signal
+      });
+      if (!response.ok || !response.body) {
+        const problem = await response.json().catch(() => null);
+        setMessages(prev => [...prev, { role: 'bot', text: problem?.error || 'Error in neural link. Please try again.' }]);
+        return;
       }
 
-      const responseStream = await chatRef.current.sendMessageStream({
-        message: text
-      });
-      
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let fullResponse = '';
       let currentSentence = '';
       setMessages(prev => [...prev, { role: 'bot', text: '' }]);
       
-      for await (const chunk of responseStream) {
-        const c = chunk as any;
-        const chunkText = c.text || '';
+      while (true) {
+        const { done, value: chunkText } = await reader.read();
+        if (done) break;
         fullResponse += chunkText;
         currentSentence += chunkText;
         
         setMessages(prev => {
-          const newMessages = [...prev];
-          newMessages[newMessages.length - 1].text = fullResponse;
-          return newMessages;
+          const last = prev[prev.length - 1];
+          return [...prev.slice(0, -1), { ...last, text: fullResponse }];
         });
 
         // Check for sentence boundaries to speak chunks
@@ -106,6 +100,7 @@ ${JSON.stringify(cvData, null, 2)}`
       }
       
     } catch (error) {
+      if (controller.signal.aborted) return;
       console.error('Chat error:', error);
       setMessages(prev => [...prev, { role: 'bot', text: 'Error in neural link. Please try again.' }]);
     } finally {
@@ -220,6 +215,7 @@ ${JSON.stringify(cvData, null, 2)}`
               >
                 <input
                   type="text"
+                  maxLength={1000}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSend(input)}

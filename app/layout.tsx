@@ -13,8 +13,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Vishwa Patel | AI/ML Engineer',
-  description: 'Futuristic AI/ML Engineer Portfolio - Space Exploration Theme',
+  title: 'Vishwa Patel | AI and Robotics Engineer',
+  description: 'Explore the work of Vishwa Patel, AI and Robotics Engineer, in an interactive 3D space portfolio',
 };
 
 export default function RootLayout({children}: {children: React.ReactNode}) {

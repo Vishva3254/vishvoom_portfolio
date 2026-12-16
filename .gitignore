@@ -5,3 +5,11 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local only
+.claude/
+.dist/
+CLAUDE.md
+*.tsbuildinfo
+resume_dump.txt
+Vishwa_CV_*.pdf

@@ -1,17 +1,17 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
 import BootSequence from '@/components/BootSequence';
 import UniverseCanvas from '@/components/UniverseCanvas';
-import PlanetInfoPanel from '@/components/PlanetInfoPanel';
 import HologramChatbot from '@/components/HologramChatbot';
-import { Move, MousePointerClick, Clock, User } from 'lucide-react';
+import { Move, Clock, User, ArrowLeft } from 'lucide-react';
+import { transit, type Phase } from '@/lib/transit';
 import { getFemaleVoice } from '@/lib/voiceUtils';
 
 function SystemTime() {
   const [time, setTime] = useState("");
-  
+
   useEffect(() => {
     const updateTime = () => setTime(new Date().toLocaleTimeString('en-US', { hour12: false }));
     updateTime();
@@ -22,6 +22,10 @@ function SystemTime() {
   return <span>{time || "00:00:00"}</span>;
 }
 
+/** Time for the screen to turn black before the scene is swapped behind it */
+const BLINK_MS = 30;
+const MAX_GATE_BLINK_MS = 500;
+
 export default function Home() {
   const [booting, setBooting] = useState(true);
   const [isIntro, setIsIntro] = useState(false);
@@ -30,7 +34,41 @@ export default function Home() {
   const [showControls, setShowControls] = useState(false);
   const [introText, setIntroText] = useState("");
   const [isChatOpen, setIsChatOpen] = useState(false);
-  
+  const [phase, setPhase] = useState<Phase>('space');
+  const [blink, setBlink] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
+
+  /** Lift the blink once the new scene has actually been drawn */
+  const endBlink = useCallback(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => setBlink(false)));
+  }, []);
+
+  const openGate = useCallback(() => {
+    setGateOpen(true);
+    endBlink();
+  }, [endBlink]);
+
+  const blinkTo = useCallback((next: Phase, apply?: () => void) => {
+    setBlink(true);
+    setTimeout(() => {
+      apply?.();
+      setPhase(next);
+      // The gate reports when its model is in place; do not stay dark for long if it is still loading
+      if (next === 'gate') setTimeout(() => setBlink(false), MAX_GATE_BLINK_MS);
+      else endBlink();
+    }, BLINK_MS);
+  }, [endBlink]);
+
+  const selectPlanet = useCallback((id: string) => {
+    if (phase !== 'space' || blink || !isStarted || isChatOpen) return;
+    transit.gateReady = false;
+    setGateOpen(false);
+    blinkTo('gate', () => setSelectedPlanet(id));
+  }, [phase, blink, isStarted, isChatOpen, blinkTo]);
+
+  const enterRoom = useCallback(() => blinkTo('room'), [blinkTo]);
+  const leaveRoom = useCallback(() => blinkTo('space', () => setSelectedPlanet(null)), [blinkTo]);
+
   const { scrollYProgress } = useScroll();
   const scaleY = useSpring(scrollYProgress, {
     stiffness: 100,
@@ -39,7 +77,7 @@ export default function Home() {
   });
 
   const greeting = "Hello to Vishwa's space lets explore it!";
-  const instructions = "To fly your ship, use W A S D or the 4 arrow keys. To explore a planet, fly close to it and press the Space bar, or click on it.";
+  const instructions = "To fly your ship, use W A S D or the 4 arrow keys. To explore a planet, fly close to it and press the Space bar, or click on it. Its gate will open and take you inside.";
 
   const skipIntro = () => {
     window.speechSynthesis.cancel();
@@ -58,7 +96,7 @@ export default function Home() {
 
     const utterance1 = new SpeechSynthesisUtterance(greeting);
     const utterance2 = new SpeechSynthesisUtterance(instructions);
-    
+
     const femaleVoice = getFemaleVoice();
     if (femaleVoice) {
       utterance1.voice = femaleVoice;
@@ -67,10 +105,10 @@ export default function Home() {
 
     // Store references
     utterancesRef.current = [utterance1, utterance2];
-    
+
     setIntroText(greeting);
     window.speechSynthesis.speak(utterance1);
-    
+
     let nextCalled = false;
     let finishCalled = false;
 
@@ -99,7 +137,7 @@ export default function Home() {
     setTimeout(() => {
       handleNext();
     }, 5000);
-    
+
     setTimeout(() => {
       finishIntro();
     }, 12000);
@@ -117,13 +155,13 @@ export default function Home() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isIntro) {
-        skipIntro();
-      }
+      if (e.key !== 'Escape') return;
+      if (isIntro) skipIntro();
+      else if (phase === 'room') leaveRoom();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isIntro]);
+  }, [isIntro, phase, leaveRoom]);
 
   return (
     <main className="relative h-screen overflow-hidden bg-black">
@@ -133,12 +171,14 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      <UniverseCanvas 
-        selectedPlanet={selectedPlanet} 
-        onSelectPlanet={setSelectedPlanet} 
+      <UniverseCanvas
+        selectedPlanet={selectedPlanet}
+        phase={phase}
+        onEnterRoom={enterRoom}
+        onGateReady={openGate}
+        onSelectPlanet={selectPlanet} 
         isStarted={isStarted}
         isIntro={isIntro}
-        onIntroComplete={() => {}}
         isChatOpen={isChatOpen}
       />
 
@@ -163,20 +203,39 @@ export default function Home() {
           </motion.div>
         )}
       </AnimatePresence>
-      
-      <PlanetInfoPanel 
-        planetId={selectedPlanet} 
-        onClose={() => setSelectedPlanet(null)} 
+
+      {phase === 'gate' && !gateOpen && !blink && (
+        <p role="status" className="fixed inset-x-0 bottom-24 z-40 text-center font-mono text-sm text-cyan-200 animate-pulse">
+          Opening the gate...
+        </p>
+      )}
+
+      {phase === 'room' && (
+        <button
+          onClick={leaveRoom}
+          className="fixed top-4 left-4 md:top-6 md:left-6 z-40 flex items-center gap-2 px-4 py-2 border border-cyan-500/50 bg-[#03101a]/85 text-sm text-cyan-100 hover:text-white hover:border-cyan-300 transition-colors"
+        >
+          <ArrowLeft size={16} className="text-cyan-400" />
+          Leave room
+          <span className="hidden md:inline font-mono text-[11px] text-cyan-400">Esc</span>
+        </button>
+      )}
+
+      {/* Covers the swap between space and the control room */}
+      <div
+        aria-hidden
+        className={`fixed inset-0 z-[60] bg-black pointer-events-none ${blink ? 'opacity-100' : 'opacity-0 transition-opacity duration-75'}`}
       />
-      
+
       {isStarted && (
-        <HologramChatbot 
+        <HologramChatbot
           onToggle={(isOpen) => {
             setIsChatOpen(isOpen);
             if (isOpen) {
               setSelectedPlanet(null); // Return to robot when chat opens
+              setPhase('space');
             }
-          }} 
+          }}
         />
       )}
 
@@ -195,7 +254,7 @@ export default function Home() {
                   <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" />
                   <span className="text-[10px] font-mono text-cyan-400 uppercase tracking-widest">Neural Assistant</span>
                 </div>
-                <button 
+                <button
                   onClick={() => {
                     window.speechSynthesis.cancel();
                     setIsIntro(false);
@@ -219,7 +278,7 @@ export default function Home() {
 
       {/* HUD Overlays */}
       <AnimatePresence>
-        {!booting && (
+        {!booting && phase === 'space' && (
           <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -237,7 +296,7 @@ export default function Home() {
                 {/* Corner decor */}
                 <div className="absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 border-cyan-400" />
                 <div className="absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 border-cyan-400" />
-                
+
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2 mb-1">
                     <User size={14} className="text-cyan-400" />
@@ -249,7 +308,7 @@ export default function Home() {
                   <div className="flex items-center gap-2">
                     <div className="w-1.5 h-1.5 bg-cyan-400 shadow-[0_0_5px_#22d3ee] animate-pulse" />
                     <span className="text-[10px] font-mono text-cyan-300 uppercase tracking-[0.2em] drop-shadow-[0_0_5px_rgba(6,182,212,0.8)]">
-                      AI / Machine Learning Engineer
+                      AI and Robotics Engineer
                     </span>
                   </div>
                 </div>
@@ -268,7 +327,7 @@ export default function Home() {
                 {/* Corner decor */}
                 <div className="absolute top-0 right-0 w-2 h-2 border-t-2 border-r-2 border-cyan-400" />
                 <div className="absolute bottom-0 left-0 w-2 h-2 border-b-2 border-l-2 border-cyan-400" />
-                
+
                 <div className="flex flex-col gap-1 items-end">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-[10px] font-mono text-cyan-500 uppercase tracking-widest">System Status</span>
