@@ -13,6 +13,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://vishvoom-portfolio.vercel.app'),
   title: 'Vishwa Patel | AI and Robotics Engineer',
   description: 'Explore the work of Vishwa Patel, AI and Robotics Engineer, in an interactive 3D space portfolio',
 };
