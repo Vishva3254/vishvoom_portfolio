@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Github, Linkedin, Mail, Phone, ExternalLink } from 'lucide-react';
+import { Download, Github, Linkedin, Mail, Phone, ExternalLink } from 'lucide-react';
 import { Entry, PlanetData, Section } from '@/data/portfolio';
 
-const LINK_ICONS = { email: Mail, phone: Phone, linkedin: Linkedin, github: Github };
+const LINK_ICONS = { email: Mail, phone: Phone, linkedin: Linkedin, github: Github, cv: Download };
 
 function Tags({ items }: { items: string[] }) {
   return (
@@ -76,8 +76,9 @@ function SectionContent({ section }: { section: Section }) {
         const isWeb = link.href.startsWith('http');
         return (
           <a
-            key={link.kind}
+            key={link.href}
             href={link.href}
+            download={link.kind === 'cv' || undefined}
             target={isWeb ? '_blank' : undefined}
             rel={isWeb ? 'noreferrer' : undefined}
             className="flex items-center gap-3 p-4 border border-cyan-500/30 bg-black/30 hover:border-cyan-300 text-cyan-50 transition-colors"

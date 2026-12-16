@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { planets } from '@/data/portfolio';
+import { pilot } from '@/lib/pilot';
 import { prepareModel } from '@/lib/surface';
 import { glowTexture } from '@/lib/textures';
 import {
@@ -129,7 +130,7 @@ export default function RobotAvatar({
       if (phase === 'space') {
         // Back out in front of the planet, facing the galaxy
         position.copy(transit.exit);
-        rotation.y = transit.exitYaw;
+        rotation.y = transit.heading = transit.exitYaw;
         scale.setScalar(1);
         facingForward.current = true;
       }
@@ -213,7 +214,8 @@ export default function RobotAvatar({
 
     // Fetch the closest planet's gate ahead of time so it can appear at once
     if (isStarted) {
-      const { planet } = nearestPlanet(position);
+      const { planet, distance } = nearestPlanet(position);
+      pilot.inRange = distance < INTERACT_DISTANCE ? planet.id : null;
       if (nearestId.current !== planet.id) {
         nearestId.current = planet.id;
         useGLTF.preload(planet.gate.modelPath);
@@ -221,11 +223,12 @@ export default function RobotAvatar({
     }
 
     const pressed = (...codes: string[]) => codes.some((code) => keys.current.has(code));
-    const throttle = Number(pressed('KeyW', 'ArrowUp')) - Number(pressed('KeyS', 'ArrowDown'));
-    const steer = Number(pressed('KeyA', 'ArrowLeft')) - Number(pressed('KeyD', 'ArrowRight'));
+    const axis = (value: number) => THREE.MathUtils.clamp(value, -1, 1);
+    const throttle = axis(pilot.throttle + Number(pressed('KeyW', 'ArrowUp')) - Number(pressed('KeyS', 'ArrowDown')));
+    const steer = axis(pilot.steer + Number(pressed('KeyA', 'ArrowLeft')) - Number(pressed('KeyD', 'ArrowRight')));
 
     // Ease into speed and turns, and glide to rest when the keys are released
-    const targetSpeed = throttle > 0 ? MAX_SPEED : throttle < 0 ? -REVERSE_SPEED : 0;
+    const targetSpeed = throttle * (throttle > 0 ? MAX_SPEED : REVERSE_SPEED);
     speed.current += (targetSpeed - speed.current) * damp(throttle ? 2.6 : 1.5, dt);
     turn.current += (steer * TURN_RATE - turn.current) * damp(7, dt);
     rotation.y += turn.current * dt;
@@ -238,6 +241,9 @@ export default function RobotAvatar({
       const progress = position.clone().sub(before).dot(heading) / dt;
       speed.current += (progress - speed.current) * damp(8, dt);
     }
+
+    // While it turns round after the intro or a chat, the camera already waits behind the final heading
+    transit.heading = facingForward.current ? rotation.y : 0;
 
     const pace = speed.current / MAX_SPEED;
     pose((turn.current / TURN_RATE) * 0.6, -pace * 0.26);

@@ -22,7 +22,7 @@ export interface Section {
   role?: Role;
   entries?: Entry[];
   skillGroups?: { name: string; items: string[] }[];
-  links?: { kind: 'email' | 'phone' | 'linkedin' | 'github'; label: string; href: string }[];
+  links?: { kind: 'email' | 'phone' | 'linkedin' | 'github' | 'cv'; label: string; href: string }[];
 }
 
 export interface Gate {
@@ -57,6 +57,12 @@ const orbit = (slot: number): [number, number, number] => {
   const angle = ((slot + 0.5) / ORBIT_SLOTS) * Math.PI * 2;
   return [Math.sin(angle) * ORBIT_RADIUS, HEIGHTS[slot], -Math.cos(angle) * ORBIT_RADIUS];
 };
+
+/** Replace the PDF and its picture together in public/cv when the CV changes */
+export const cvs = [
+  { lang: 'en', label: 'English', pdf: '/cv/Vishwa_Patel_CV_EN.pdf', image: '/cv/cv-en.webp', width: 1445, height: 1870 },
+  { lang: 'fr', label: 'Français', pdf: '/cv/Vishwa_Patel_CV_FR.pdf', image: '/cv/cv-fr.webp', width: 1445, height: 1870 }
+];
 
 const ELAUNCH: Role = {
   title: 'Junior AI Engineer',
@@ -299,6 +305,10 @@ export const planets: PlanetData[] = [
           { kind: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/vishwa-patel-75a105288' },
           { kind: 'github', label: 'GitHub', href: 'https://github.com/Vishva3254' }
         ]
+      },
+      {
+        label: 'CV',
+        links: cvs.map(({ label, pdf }) => ({ kind: 'cv' as const, label: `Download CV (${label})`, href: pdf }))
       },
       {
         label: 'Sport',

@@ -5,7 +5,8 @@ import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
 import BootSequence from '@/components/BootSequence';
 import UniverseCanvas from '@/components/UniverseCanvas';
 import HologramChatbot from '@/components/HologramChatbot';
-import { Move, Clock, User, ArrowLeft } from 'lucide-react';
+import TouchControls from '@/components/TouchControls';
+import { Move, Clock, User, ArrowLeft, FileText } from 'lucide-react';
 import { transit, type Phase } from '@/lib/transit';
 import { getFemaleVoice } from '@/lib/voiceUtils';
 
@@ -77,7 +78,8 @@ export default function Home() {
   });
 
   const greeting = "Hello to Vishwa's space lets explore it!";
-  const instructions = "To fly your ship, use W A S D or the 4 arrow keys. To explore a planet, fly close to it and press the Space bar, or click on it. Its gate will open and take you inside.";
+  const touchInstructions = "To fly your ship, drag the joystick with your thumb. To explore a planet, fly close to it and tap the Enter button, or tap the planet itself. Its gate will open and take you inside.";
+  const keyInstructions = "To fly your ship, use W A S D or the 4 arrow keys. To explore a planet, fly close to it and press the Space bar, or click on it. Its gate will open and take you inside.";
 
   const skipIntro = () => {
     window.speechSynthesis.cancel();
@@ -91,6 +93,7 @@ export default function Home() {
   const utterancesRef = useRef<SpeechSynthesisUtterance[]>([]);
 
   const startIntro = () => {
+    const instructions = window.matchMedia('(pointer: coarse)').matches ? touchInstructions : keyInstructions;
     setIsIntro(true);
     window.speechSynthesis.cancel(); // Clear any pending speech
 
@@ -164,7 +167,7 @@ export default function Home() {
   }, [isIntro, phase, leaveRoom]);
 
   return (
-    <main className="relative h-screen overflow-hidden bg-black">
+    <main className="relative h-dvh overflow-hidden bg-black">
       <AnimatePresence>
         {booting && (
           <BootSequence onComplete={() => setBooting(false)} />
@@ -220,6 +223,21 @@ export default function Home() {
           <span className="hidden md:inline font-mono text-[11px] text-cyan-400">Esc</span>
         </button>
       )}
+
+      {/* A plain page for anyone in a hurry. A full page load, so the 3D downloads stop. */}
+      {phase === 'space' && !isIntro && !isChatOpen && (
+        <a
+          href="/quick-view"
+          className={`fixed z-[55] inline-flex items-center gap-2 whitespace-nowrap border text-sm text-cyan-50 hover:border-cyan-200 hover:text-white transition-colors ${isStarted
+            ? 'top-32 left-4 md:left-6 border-cyan-500/50 bg-[#03101a]/70 px-3 py-2'
+            : 'bottom-24 left-1/2 -translate-x-1/2 rounded-full border-cyan-400/60 bg-[#03101a]/85 px-5 py-3'}`}
+        >
+          <FileText size={16} className="text-cyan-400" />
+          {isStarted ? 'Quick view and CV' : 'In a hurry? Quick view and CV'}
+        </a>
+      )}
+
+      {isStarted && phase === 'space' && !isChatOpen && <TouchControls onSelectPlanet={selectPlanet} />}
 
       {/* Covers the swap between space and the control room */}
       <div
@@ -284,7 +302,7 @@ export default function Home() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <div className="fixed top-6 left-6 z-30 pointer-events-none">
+            <div className="fixed top-4 left-4 md:top-6 md:left-6 z-30 pointer-events-none">
               <motion.div
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -315,7 +333,7 @@ export default function Home() {
               </motion.div>
             </div>
 
-            <div className="fixed top-6 right-6 z-30 pointer-events-none">
+            <div className="hidden md:block fixed top-6 right-6 z-30 pointer-events-none">
               <motion.div
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -356,7 +374,7 @@ export default function Home() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-30 flex gap-8"
+            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-30 flex gap-8 pointer-coarse:hidden"
           >
             <div className="flex items-center gap-2 text-[10px] font-mono text-cyan-500/60 uppercase tracking-widest">
               <Move size={14} />

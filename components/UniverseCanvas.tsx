@@ -8,7 +8,7 @@ import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import { planets } from '@/data/portfolio';
 import {
-  GATE_ORIGIN, GATE_START_Z, Phase, ROOM_CAMERA, ROOM_ORIGIN, keepCameraOutside
+  GATE_ORIGIN, GATE_START_Z, Phase, ROOM_CAMERA, ROOM_ORIGIN, keepCameraOutside, transit
 } from '@/lib/transit';
 import Asteroids from './Asteroids';
 import ControlRoom from './ControlRoom';
@@ -44,7 +44,8 @@ export default function UniverseCanvas({
   // Warm the browser cache with every gate, one at a time, so distant planets open promptly too.
   // FileLoader is what the models load through: it shares a request already under way for a file.
   useEffect(() => {
-    if (!isStarted) return;
+    // Not on phones, where it could be mobile data: there each gate is fetched as its planet gets close
+    if (!isStarted || window.matchMedia('(pointer: coarse)').matches) return;
     let cancelled = false;
     (async () => {
       const loader = new THREE.FileLoader();
@@ -101,6 +102,8 @@ export default function UniverseCanvas({
 }
 
 const FOLLOW_OFFSET = new THREE.Vector3(0, 4, 12);
+/** Further back on upright phones, where the view is narrow */
+const FOLLOW_OFFSET_PORTRAIT = new THREE.Vector3(0, 6, 19);
 const LOOK_AHEAD = new THREE.Vector3(0, 0, -10);
 const PARKED_POSITION = new THREE.Vector3(0, 5, 46);
 const PARKED_LOOK_AT = new THREE.Vector3(0, 5, 0);
@@ -113,7 +116,7 @@ function CameraHandler({ phase, isParked }: { phase: Phase, isParked: boolean })
   const lastPhase = useRef<Phase>('space');
   const roomClock = useRef(0);
 
-  useFrame((_, delta) => {
+  useFrame(({ size }, delta) => {
     const robot = scene.getObjectByName('robot');
     if (!robot) return;
     const dt = Math.min(delta, 0.1);
@@ -151,8 +154,9 @@ function CameraHandler({ phase, isParked }: { phase: Phase, isParked: boolean })
     }
 
     // Follow behind the ship, looking slightly ahead of it
-    const behind = FOLLOW_OFFSET.clone().applyAxisAngle(UP, robot.rotation.y).add(robot.position);
-    const ahead = LOOK_AHEAD.clone().applyAxisAngle(UP, robot.rotation.y).add(robot.position);
+    const offset = size.height > size.width ? FOLLOW_OFFSET_PORTRAIT : FOLLOW_OFFSET;
+    const behind = offset.clone().applyAxisAngle(UP, transit.heading).add(robot.position);
+    const ahead = LOOK_AHEAD.clone().applyAxisAngle(UP, transit.heading).add(robot.position);
     const follow = cut ? 1 : 1 - Math.exp(-5 * dt);
     camera.position.lerp(behind, follow);
     keepCameraOutside(camera.position);

@@ -27,6 +27,8 @@ export const SIDE_Z = -2.8;
 /** Per-frame state shared by the ship, the gate and the camera. Never read while rendering. */
 export const transit = {
   gateReady: false,
+  /** Direction the camera follows the ship from */
+  heading: 0,
   /** Where the ship reappears after leaving the room, and its heading there */
   exit: new THREE.Vector3(),
   exitYaw: 0
