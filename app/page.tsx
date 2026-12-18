@@ -5,7 +5,10 @@ import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
 import BootSequence from '@/components/BootSequence';
 import UniverseCanvas from '@/components/UniverseCanvas';
 import HologramChatbot from '@/components/HologramChatbot';
+import StatsNote from '@/components/StatsNote';
 import TouchControls from '@/components/TouchControls';
+import { planets } from '@/data/portfolio';
+import { setPlace, track } from '@/lib/track';
 import { Move, Clock, User, ArrowLeft, FileText } from 'lucide-react';
 import { transit, type Phase } from '@/lib/transit';
 import { getFemaleVoice } from '@/lib/voiceUtils';
@@ -70,6 +73,17 @@ export default function Home() {
   const enterRoom = useCallback(() => blinkTo('room'), [blinkTo]);
   const leaveRoom = useCallback(() => blinkTo('space', () => setSelectedPlanet(null)), [blinkTo]);
 
+  // Visit statistics: which planets are opened, and the time spent in each place
+  useEffect(() => {
+    if (phase === 'room') {
+      const name = planets.find((planet) => planet.id === selectedPlanet)?.name ?? '';
+      track('planet', { planet: name });
+      setPlace(name);
+    } else if (phase === 'space') {
+      setPlace(isStarted || isIntro ? 'Space' : 'Loading screen');
+    }
+  }, [phase, selectedPlanet, isStarted, isIntro]);
+
   const { scrollYProgress } = useScroll();
   const scaleY = useSpring(scrollYProgress, {
     stiffness: 100,
@@ -95,6 +109,7 @@ export default function Home() {
   const startIntro = () => {
     const instructions = window.matchMedia('(pointer: coarse)').matches ? touchInstructions : keyInstructions;
     setIsIntro(true);
+    track('start-3d');
     window.speechSynthesis.cancel(); // Clear any pending speech
 
     const utterance1 = new SpeechSynthesisUtterance(greeting);
@@ -206,6 +221,10 @@ export default function Home() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {phase === 'space' && !isIntro && !isStarted && (
+        <StatsNote lang="en" className="fixed inset-x-0 bottom-3 z-[55] mx-auto max-w-xl px-4 text-center text-xs leading-relaxed text-slate-400" />
+      )}
 
       {phase === 'gate' && !gateOpen && !blink && (
         <p role="status" className="fixed inset-x-0 bottom-24 z-40 text-center font-mono text-sm text-cyan-200 animate-pulse">

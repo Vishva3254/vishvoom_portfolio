@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Send, Mic, MicOff, Bot, X } from 'lucide-react';
 import Markdown from 'react-markdown';
+import { track } from '@/lib/track';
 import { getFemaleVoice } from '@/lib/voiceUtils';
 
 export default function HologramChatbot({ onToggle }: { onToggle?: (isOpen: boolean) => void }) {
@@ -30,6 +31,7 @@ export default function HologramChatbot({ onToggle }: { onToggle?: (isOpen: bool
   const handleToggle = () => {
     const newState = !isOpen;
     setIsOpen(newState);
+    if (newState) track('chat-opened');
     if (!newState) {
       // Clear memory and reset messages when closing
       requestRef.current?.abort();
@@ -51,6 +53,8 @@ export default function HologramChatbot({ onToggle }: { onToggle?: (isOpen: bool
     setMessages(prev => [...prev, { role: 'user', text }]);
     setInput('');
     setIsTyping(true);
+    // Only that a question was asked, never what it says
+    track('chat-question');
 
     try {
       const response = await fetch('/api/chat', {

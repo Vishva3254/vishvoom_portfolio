@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Download, ExternalLink, Rocket } from 'lucide-react';
 import CvViewer from '@/components/CvViewer';
+import ReadingTracker from '@/components/ReadingTracker';
+import StatsNote from '@/components/StatsNote';
 import french from '@/data/french';
 import { cvs, planets, type Entry, type Role } from '@/data/portfolio';
 
@@ -51,9 +53,10 @@ const studies = [...(sectionOf('education', 'Degrees')?.entries ?? []), ...(sect
 const beyond = [...(sectionOf('contact', 'Sport')?.entries ?? []), ...(sectionOf('contact', 'Leadership')?.entries ?? [])];
 const isActive = (entry: Entry) => entry.status === 'In progress';
 
-function Block({ title, id, children }: { title: string, id?: string, children: ReactNode }) {
+/** The name is the English title, so visit statistics add up across both languages */
+function Block({ title, name, id, children }: { title: string, name: string, id?: string, children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-6 border-t border-slate-700 py-10 md:grid md:grid-cols-[11rem_1fr] md:gap-10">
+    <section id={id} data-section={name} className="scroll-mt-6 border-t border-slate-700 py-10 md:grid md:grid-cols-[11rem_1fr] md:gap-10">
       <h2 className="mb-6 text-xl font-semibold text-white md:mb-0">{title}</h2>
       <div className="min-w-0 space-y-8">{children}</div>
     </section>
@@ -91,6 +94,7 @@ export default function QuickView({ lang }: { lang: Lang }) {
 
   return (
     <div lang={lang} className="min-h-dvh bg-[#0a1018] text-slate-300">
+      <ReadingTracker place={lang === 'fr' ? 'Quick view (French)' : 'Quick view'} />
       <main className="mx-auto max-w-4xl px-5 pb-16 leading-relaxed">
         <header className="pb-12 pt-6 md:pb-16">
           <nav aria-label="Language / Langue" className="mb-10 flex justify-end">
@@ -137,11 +141,11 @@ export default function QuickView({ lang }: { lang: Lang }) {
           </ul>
         </header>
 
-        <Block title={text.current}>
+        <Block title={text.current} name={copy.en.current}>
           {[...entriesOf('robotics'), ...entriesOf('research').filter(isActive)].map((entry) => <Item key={entry.title} entry={entry} lang={lang} />)}
         </Block>
 
-        <Block title={text.experience}>
+        <Block title={text.experience} name={copy.en.experience}>
           {experience.map(({ role, entries }) => role ? (
             <div key={role.title}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-6">
@@ -156,19 +160,19 @@ export default function QuickView({ lang }: { lang: Lang }) {
           ) : entries.map((entry) => <Item key={entry.title} entry={entry} lang={lang} />))}
         </Block>
 
-        <Block title={text.internships}>
+        <Block title={text.internships} name={copy.en.internships}>
           {entriesOf('internships').map((entry) => <Item key={entry.title} entry={entry} lang={lang} />)}
         </Block>
 
-        <Block title={text.research}>
+        <Block title={text.research} name={copy.en.research}>
           {entriesOf('research').filter((entry) => !isActive(entry)).map((entry) => <Item key={entry.title} entry={entry} lang={lang} />)}
         </Block>
 
-        <Block title={text.independent}>
+        <Block title={text.independent} name={copy.en.independent}>
           {entriesOf('projects').map((entry) => <Item key={entry.title} entry={entry} lang={lang} />)}
         </Block>
 
-        <Block title={text.skills}>
+        <Block title={text.skills} name={copy.en.skills}>
           <dl className="space-y-4">
             {skills.map((group) => (
               <div key={group.name}>
@@ -183,21 +187,21 @@ export default function QuickView({ lang }: { lang: Lang }) {
           </dl>
         </Block>
 
-        <Block title={text.education}>
+        <Block title={text.education} name={copy.en.education}>
           {studies.map((entry) => <Item key={entry.title} entry={entry} lang={lang} />)}
         </Block>
 
-        <Block title={text.certifications}>
+        <Block title={text.certifications} name={copy.en.certifications}>
           <ul className="space-y-2">
             {certifications.map((item) => <li key={item.title}>{t(item.title)} <span className="text-slate-400">({t(item.org ?? '')})</span></li>)}
           </ul>
         </Block>
 
-        <Block title={text.beyond}>
+        <Block title={text.beyond} name={copy.en.beyond}>
           {beyond.map((entry) => <Item key={entry.title} entry={entry} lang={lang} />)}
         </Block>
 
-        <Block title="CV" id="cv">
+        <Block title="CV" name="CV" id="cv">
           <CvViewer lang={lang} />
         </Block>
 
@@ -205,6 +209,7 @@ export default function QuickView({ lang }: { lang: Lang }) {
           <Link href="/" prefetch={false} className="inline-flex items-center gap-2 text-cyan-300 underline underline-offset-4 hover:text-white">
             <Rocket size={17} /> {text.explore}
           </Link>
+          <StatsNote lang={lang} className="mt-8 max-w-2xl text-sm text-slate-400" />
         </footer>
       </main>
     </div>

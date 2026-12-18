@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import cvData from '@/data/cv.json';
+import { clientIp, createRateLimiter } from '@/lib/server/rateLimit';
 
 export const runtime = 'nodejs';
 
@@ -8,23 +9,7 @@ const MAX_MESSAGES = 20;
 const MAX_CHARS = 1000;
 const MAX_BODY_BYTES = 64_000;
 
-/** Best-effort limit per visitor. It is kept in memory, so each server instance counts separately. */
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_REQUESTS = 20;
-const visitors = new Map<string, number[]>();
-
-function isRateLimited(ip: string) {
-  const now = Date.now();
-  if (visitors.size > 5000) {
-    for (const [key, times] of visitors) {
-      if (now - times[times.length - 1] > WINDOW_MS) visitors.delete(key);
-    }
-  }
-  const recent = (visitors.get(ip) ?? []).filter((time) => now - time < WINDOW_MS);
-  if (recent.length >= MAX_REQUESTS) return true;
-  visitors.set(ip, [...recent, now]);
-  return false;
-}
+const isRateLimited = createRateLimiter(20, 10 * 60 * 1000);
 
 interface ChatMessage {
   role: 'user' | 'bot';
@@ -62,8 +47,7 @@ export async function POST(request: Request) {
     return fail(503, 'The assistant is offline right now.');
   }
 
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
-  if (isRateLimited(ip)) return fail(429, 'Too many messages. Please try again in a few minutes.');
+  if (isRateLimited(clientIp(request.headers))) return fail(429, 'Too many messages. Please try again in a few minutes.');
 
   let messages: ChatMessage[] | null = null;
   try {

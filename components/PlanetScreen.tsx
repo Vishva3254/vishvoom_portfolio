@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Download, Github, Linkedin, Mail, Phone, ExternalLink } from 'lucide-react';
+import { track } from '@/lib/track';
 import { Entry, PlanetData, Section } from '@/data/portfolio';
 
 const LINK_ICONS = { email: Mail, phone: Phone, linkedin: Linkedin, github: Github, cv: Download };
@@ -134,7 +135,10 @@ export default function PlanetScreen({ planet, width, height, portrait }: {
                 key={section.label}
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setActive(i)}
+                onClick={() => {
+                  setActive(i);
+                  if (!selected) track('tab', { planet: planet.name, tab: section.label });
+                }}
                 className={`py-2 text-sm text-left transition-colors ${style}`}
               >
                 {section.label}
