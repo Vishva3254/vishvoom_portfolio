@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { Download, ExternalLink, Rocket } from 'lucide-react';
 import CvViewer from '@/components/CvViewer';
 import ReadingTracker from '@/components/ReadingTracker';
-import StatsNote from '@/components/StatsNote';
 import french from '@/data/french';
 import { cvs, planets, type Entry, type Role } from '@/data/portfolio';
 
@@ -209,7 +208,6 @@ export default function QuickView({ lang }: { lang: Lang }) {
           <Link href="/" prefetch={false} className="inline-flex items-center gap-2 text-cyan-300 underline underline-offset-4 hover:text-white">
             <Rocket size={17} /> {text.explore}
           </Link>
-          <StatsNote lang={lang} className="mt-8 max-w-2xl text-sm text-slate-400" />
         </footer>
       </main>
     </div>

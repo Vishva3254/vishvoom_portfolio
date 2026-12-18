@@ -5,7 +5,6 @@ import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
 import BootSequence from '@/components/BootSequence';
 import UniverseCanvas from '@/components/UniverseCanvas';
 import HologramChatbot from '@/components/HologramChatbot';
-import StatsNote from '@/components/StatsNote';
 import TouchControls from '@/components/TouchControls';
 import { planets } from '@/data/portfolio';
 import { setPlace, track } from '@/lib/track';
@@ -221,10 +220,6 @@ export default function Home() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {phase === 'space' && !isIntro && !isStarted && (
-        <StatsNote lang="en" className="fixed inset-x-0 bottom-3 z-[55] mx-auto max-w-xl px-4 text-center text-xs leading-relaxed text-slate-400" />
-      )}
 
       {phase === 'gate' && !gateOpen && !blink && (
         <p role="status" className="fixed inset-x-0 bottom-24 z-40 text-center font-mono text-sm text-cyan-200 animate-pulse">
